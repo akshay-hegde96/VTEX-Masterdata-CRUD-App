@@ -1,0 +1,5 @@
+{
+  "admin/app/runnerapp": {
+    "component": "AdminExample"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "memory": 512,
+  "ttl": 10,
+  "timeout": 10,
+  "minReplicas": 1,
+  "maxReplicas": 1,
+  "routes": {
+    "mdSearch": {
+      "path": "/_v/md/search",
+      "public": true
+    },
+    "mdGetDocument": {
+      "path": "/_v/md/document/:id",
+      "public": true
+    },
+    "mdCreateDocument": {
+      "path": "/_v/md/document",
+      "public": true
+    },
+    "mdUpdateDocument": {
+      "path": "/_v/md/document/:id",
+      "public": true
+    },
+    "mdDeleteDocument": {
+      "path": "/_v/md/document/:id",
+      "public": true
+    }
+  }
+}

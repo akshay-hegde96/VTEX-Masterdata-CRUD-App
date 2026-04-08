@@ -1,0 +1,16 @@
+{
+  "name": "node",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@vtex/api": "6.50.1",
+    "@vtex/clients": "^2.21.0",
+    "axios": "^1.6.8"
+  },
+  "devDependencies": {
+    "@types/node": "12.20.0"
+  },
+  "resolutions": {
+    "@types/node": "12.20.0"
+  }
+}

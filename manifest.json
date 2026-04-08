@@ -1,9 +1,9 @@
 {
-  "name": "admin-example",
-  "vendor": "vtex",
+  "name": "runnerapp",
+  "vendor": "aviationtrainserviceqa",
   "version": "0.0.12",
-  "title": "Example Admin App",
-  "description": "",
+  "title": "API Runner",
+  "description": "VTEX Masterdata Explorer",
   "mustUpdateAt": "2022-08-28",
   "scripts": {
     "postreleasy": "vtex publish"
@@ -14,8 +14,22 @@
   "builders": {
     "react": "3.x",
     "admin": "0.x",
+    "node": "6.x",
     "messages": "1.x",
-    "docs": "0.x"
+    "docs": "0.x",
+    "masterdata": "1.x"
   },
+  "policies": [
+    {
+      "name": "outbound-access",
+      "attrs": {
+        "host": "api.vtex.com",
+        "path": "/api/*"
+      }
+    },
+    {
+      "name": "ADMIN_DS"
+    }
+  ],
   "$schema": "https://raw.githubusercontent.com/vtex/node-vtex-api/master/gen/manifest.schema"
 }
