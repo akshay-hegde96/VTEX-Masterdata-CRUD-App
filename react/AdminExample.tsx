@@ -1,26 +1,73 @@
 import React, { useState } from 'react'
+import Papa, { ParseError, ParseResult } from 'papaparse'
+
+type BulkAction = 'create' | 'update' | 'delete'
+type Operation =
+  | 'search'
+  | 'getById'
+  | 'create'
+  | 'update'
+  | 'delete'
+  | 'bulkCreate'
+  | 'bulkUpdate'
+  | 'bulkDelete'
+
+type CsvRow = Record<string, string>
 
 const AdminExample = () => {
   const [entity, setEntity] = useState('explorerrecord')
-  const [operation, setOperation] = useState('search')
+  const [operation, setOperation] = useState<Operation>('search')
   const [fields, setFields] = useState('name,email,status')
   const [where, setWhere] = useState('')
   const [documentId, setDocumentId] = useState('')
-  const [body, setBody] = useState('{\n  "name": "Aditya",\n  "email": "aditya@example.com",\n  "status": "active"\n}')
+  const [body, setBody] = useState(
+    '{\n  "name": "Aditya",\n  "email": "aditya@example.com",\n  "status": "active"\n}'
+  )
   const [response, setResponse] = useState('')
+  const [csvRows, setCsvRows] = useState<CsvRow[]>([])
+  const [fileName, setFileName] = useState('')
+
+  const safeErrorMessage = (err: unknown) => {
+    return err instanceof Error ? err.message : String(err)
+  }
+
+  const formatResponse = async (res: Response) => {
+    const text = await res.text()
+
+    try {
+      const parsed = JSON.parse(text)
+      return JSON.stringify(parsed, null, 2)
+    } catch {
+      return text
+    }
+  }
+
+
+
+  const handleCsvUpload = (file: File) => {
+    setFileName(file.name)
+
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: (results: ParseResult<CsvRow>) => {
+        setCsvRows(results.data)
+      },
+      error: (error: Error | ParseError) => {
+        setResponse(`CSV parse error: ${error.message}`)
+      },
+    })
+  }
 
   const runSearch = async () => {
     const params = new URLSearchParams()
 
-    console.log('Where clause:', where)
-
-    if (fields.trim()) {
-      params.set('fields', fields.trim())
-    }
+    if (fields.trim()) params.set('fields', fields.trim())
+    if (where.trim()) params.set('where', where.trim())
 
     const res = await fetch(`/_v/md/search?${params.toString()}`)
-    const text = await res.text()
-    setResponse(text)
+    const formatted = await formatResponse(res)
+    setResponse(formatted)
   }
 
   const runGetById = async () => {
@@ -29,19 +76,14 @@ const AdminExample = () => {
       return
     }
 
-    const res = await fetch(`/_v/md/document/${entity}/${documentId}`)
-    const text = await res.text()
-    setResponse(text)
+    const res = await fetch(`/_v/md/document/${documentId.trim()}`)
+    const formatted = await formatResponse(res)
+    setResponse(formatted)
   }
 
   const runCreate = async () => {
     try {
-
-      console.log('Raw JSON body:', body)
       const parsedBody = JSON.parse(body)
-
-
-      console.log('Parsed JSON body:', parsedBody)
 
       const res = await fetch('/_v/md/document', {
         method: 'POST',
@@ -51,12 +93,10 @@ const AdminExample = () => {
         body: JSON.stringify(parsedBody),
       })
 
-      console.log('Response status:', res)
-
-      const text = await res.text()
-      setResponse(text)
+      const formatted = await formatResponse(res)
+      setResponse(formatted)
     } catch (err) {
-      setResponse('Invalid JSON or error: ' + (err as any).message)
+      setResponse(`Invalid JSON or error: ${safeErrorMessage(err)}`)
     }
   }
 
@@ -66,16 +106,22 @@ const AdminExample = () => {
       return
     }
 
-    const res = await fetch(`/_v/md/document/${entity}/${documentId}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body,
-    })
+    try {
+      const parsedBody = JSON.parse(body)
 
-    const text = await res.text()
-    setResponse(text)
+      const res = await fetch(`/_v/md/document/${documentId.trim()}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(parsedBody),
+      })
+
+      const formatted = await formatResponse(res)
+      setResponse(formatted)
+    } catch (err) {
+      setResponse(`Invalid JSON or error: ${safeErrorMessage(err)}`)
+    }
   }
 
   const runDelete = async () => {
@@ -84,44 +130,108 @@ const AdminExample = () => {
       return
     }
 
-    const res = await fetch(`/_v/md/document/${entity}/${documentId}`, {
+    const res = await fetch(`/_v/md/document/${documentId.trim()}`, {
       method: 'DELETE',
     })
 
-    const text = await res.text()
-    setResponse(text)
+    const formatted = await formatResponse(res)
+    setResponse(formatted)
+  }
+
+  const runBulk = async (type: BulkAction) => {
+    if (!csvRows.length) {
+      setResponse('Error: Please upload a CSV file first')
+      return
+    }
+
+    const res = await fetch(`/_v/md/bulk/${type}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ rows: csvRows }),
+    })
+
+    const formatted = await formatResponse(res)
+    setResponse(formatted)
   }
 
   const handleRun = async () => {
     try {
-      if (operation === 'search') await runSearch()
-      else if (operation === 'getById') await runGetById()
-      else if (operation === 'create') await runCreate()
-      else if (operation === 'update') await runUpdate()
-      else if (operation === 'delete') await runDelete()
+      if (operation === 'search') {
+        await runSearch()
+        return
+      }
+
+      if (operation === 'getById') {
+        await runGetById()
+        return
+      }
+
+      if (operation === 'create') {
+        await runCreate()
+        return
+      }
+
+      if (operation === 'update') {
+        await runUpdate()
+        return
+      }
+
+      if (operation === 'delete') {
+        await runDelete()
+        return
+      }
+
+      if (operation === 'bulkCreate') {
+        await runBulk('create')
+        return
+      }
+
+      if (operation === 'bulkUpdate') {
+        await runBulk('update')
+        return
+      }
+
+      if (operation === 'bulkDelete') {
+        await runBulk('delete')
+      }
     } catch (err) {
-      setResponse('Error: ' + (err as any).message)
+      setResponse(`Error: ${safeErrorMessage(err)}`)
     }
   }
 
+  const showSearchFields = operation === 'search'
+  const showDocumentId =
+    operation === 'getById' ||
+    operation === 'update' ||
+    operation === 'delete'
+  const showJsonBody = operation === 'create' || operation === 'update'
+  const showCsvUpload =
+    operation === 'bulkCreate' ||
+    operation === 'bulkUpdate' ||
+    operation === 'bulkDelete'
+
   return (
-    <div style={{ padding: '20px' }}>
+    <div style={{ padding: '20px', maxWidth: '900px' }}>
       <h2>VTEX Masterdata Explorer</h2>
 
-      <div style={{ marginBottom: '10px' }}>
-        <label>Entity: </label>
+      <div style={{ marginBottom: '12px' }}>
+        <label htmlFor="entityInput">Entity: </label>
         <input
+          id="entityInput"
           value={entity}
           onChange={(e) => setEntity(e.target.value)}
-          style={{ marginLeft: '8px', width: '300px' }}
+          style={{ marginLeft: '8px', width: '250px' }}
         />
       </div>
 
-      <div style={{ marginBottom: '10px' }}>
-        <label>Operation: </label>
+      <div style={{ marginBottom: '12px' }}>
+        <label htmlFor="operationSelect">Operation: </label>
         <select
+          id="operationSelect"
           value={operation}
-          onChange={(e) => setOperation(e.target.value)}
+          onChange={(e) => setOperation(e.target.value as Operation)}
           style={{ marginLeft: '8px' }}
         >
           <option value="search">Search</option>
@@ -129,36 +239,42 @@ const AdminExample = () => {
           <option value="create">Create</option>
           <option value="update">Update</option>
           <option value="delete">Delete</option>
+          <option value="bulkCreate">Bulk Create</option>
+          <option value="bulkUpdate">Bulk Update</option>
+          <option value="bulkDelete">Bulk Delete</option>
         </select>
       </div>
 
-      {operation === 'search' && (
+      {showSearchFields && (
         <>
-          <div style={{ marginBottom: '10px' }}>
-            <label>Fields: </label>
+          <div style={{ marginBottom: '12px' }}>
+            <label htmlFor="fieldsInput">Fields: </label>
             <input
+              id="fieldsInput"
               value={fields}
               onChange={(e) => setFields(e.target.value)}
               style={{ marginLeft: '8px', width: '500px' }}
             />
           </div>
 
-          <div style={{ marginBottom: '10px' }}>
-            <label>Where: </label>
+          <div style={{ marginBottom: '12px' }}>
+            <label htmlFor="whereInput">Where: </label>
             <input
+              id="whereInput"
               value={where}
               onChange={(e) => setWhere(e.target.value)}
-              placeholder='e.g. status=active'
+              placeholder="e.g. status=active"
               style={{ marginLeft: '8px', width: '500px' }}
             />
           </div>
         </>
       )}
 
-      {(operation === 'getById' || operation === 'update' || operation === 'delete') && (
-        <div style={{ marginBottom: '10px' }}>
-          <label>Document ID: </label>
+      {showDocumentId && (
+        <div style={{ marginBottom: '12px' }}>
+          <label htmlFor="documentIdInput">Document ID: </label>
           <input
+            id="documentIdInput"
             value={documentId}
             onChange={(e) => setDocumentId(e.target.value)}
             style={{ marginLeft: '8px', width: '400px' }}
@@ -166,15 +282,47 @@ const AdminExample = () => {
         </div>
       )}
 
-      {(operation === 'create' || operation === 'update') && (
-        <div style={{ marginBottom: '10px' }}>
-          <label>JSON Body:</label>
+      {showJsonBody && (
+        <div style={{ marginBottom: '12px' }}>
+          <label htmlFor="jsonBodyInput">JSON Body:</label>
           <br />
           <textarea
+            id="jsonBodyInput"
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            style={{ width: '700px', height: '180px', marginTop: '8px' }}
+            style={{
+              width: '100%',
+              maxWidth: '800px',
+              height: '180px',
+              marginTop: '8px',
+              fontFamily: 'monospace',
+            }}
           />
+        </div>
+      )}
+
+      {showCsvUpload && (
+        <div style={{ marginBottom: '12px' }}>
+          <label htmlFor="csvFileInput">Upload CSV:</label>
+          <br />
+          <input
+            id="csvFileInput"
+            type="file"
+            accept=".csv"
+            onChange={(e) => {
+              const file = e.target.files && e.target.files[0]
+              if (file) {
+                handleCsvUpload(file)
+              }
+            }}
+            style={{ marginTop: '8px' }}
+          />
+          {fileName ? (
+            <p style={{ marginTop: '8px' }}>Selected file: {fileName}</p>
+          ) : null}
+          {csvRows.length ? (
+            <p style={{ marginTop: '8px' }}>Parsed rows: {csvRows.length}</p>
+          ) : null}
         </div>
       )}
 
@@ -186,6 +334,7 @@ const AdminExample = () => {
           background: '#eee',
           padding: '12px',
           whiteSpace: 'pre-wrap',
+          overflowX: 'auto',
         }}
       >
         {response}

@@ -24,6 +24,18 @@
     "mdDeleteDocument": {
       "path": "/_v/md/document/:id",
       "public": true
+    },
+    "mdBulkCreate": {
+      "path": "/_v/md/bulk/create",
+      "public": true
+    },
+    "mdBulkUpdate": {
+      "path": "/_v/md/bulk/update",
+      "public": true
+    },
+    "mdBulkDelete": {
+      "path": "/_v/md/bulk/delete",
+      "public": true
     }
   }
 }
